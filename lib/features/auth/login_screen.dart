@@ -1,13 +1,26 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 // font_awesome_flutter removed — see main.dart for rationale (Dart 3 final-class regression).
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/web_utils.dart';
 import '../../core/analytics/analytics.dart';
+import '../../main.dart';
 import 'starfield_background.dart';
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
+  // Web: the page navigates away. Native: we come back here signed in, so the app root must rebuild.
+  static Future<void> _signIn(BuildContext context, String provider) async {
+    final app = context.findAncestorStateOfType<DudenestAppState>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      if (await AuthService().signInWith(provider)) app?.refresh();
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('Sign-in failed. Please try again.')));
+    }
+  }
+
   static const _version = String.fromEnvironment('APP_VERSION', defaultValue: 'dev');
 
   @override
@@ -50,15 +63,15 @@ class LoginScreen extends StatelessWidget {
                         style: TextStyle(color: Color(0xFF7090A8), fontSize: 14)),
                     const SizedBox(height: 48),
                     _OAuthButton(label: 'Login with Google', icon: _GoogleIcon(),
-                        onTap: () => AuthService().signInWith('google')),
+                        onTap: () => _signIn(context, 'google')),
                     const SizedBox(height: 12),
                     _OAuthButton(label: 'Login with GitHub',
                         icon: const Icon(Icons.code, size: 20, color: Color(0xFFB0C4DE)),
-                        onTap: () => AuthService().signInWith('github')),
+                        onTap: () => _signIn(context, 'github')),
                     const SizedBox(height: 12),
                     _OAuthButton(label: 'Login with Apple',
                         icon: const Icon(Icons.apple, size: 20, color: Color(0xFFB0C4DE)),
-                        onTap: () => AuthService().signInWith('apple')),
+                        onTap: () => _signIn(context, 'apple')),
                     const SizedBox(height: 24),
                     const _TryDemoButton(),
                     const SizedBox(height: 24),
@@ -94,7 +107,11 @@ class _TryDemoButtonState extends State<_TryDemoButton> {
     setState(() => _busy = true);
     try {
       await AuthService().signInDemo();
-      setLocationHref(getLocationHref().split('?').first.split('#').first); // reload → logged in
+      if (kIsWeb) {
+        setLocationHref(getLocationHref().split('?').first.split('#').first); // reload → logged in
+      } else if (mounted) {
+        context.findAncestorStateOfType<DudenestAppState>()?.refresh();
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);

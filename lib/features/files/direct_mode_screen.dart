@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:file_picker/file_picker.dart';
 import '../../core/oauth/google_drive_auth.dart';
+import '../../core/platform/file_pick.dart';
 import '../../core/storage/aggregate_engine.dart';
 import '../../core/storage/direct_account.dart';
 import '../../core/storage/storage_engine.dart';
@@ -18,7 +18,7 @@ import 'video_player_widget.dart';
 class DirectModeScreen extends StatefulWidget {
   final String folder; // 'photos' | 'files'
   final StorageEngine Function()? engineBuilder; // szew testowy; default → AggregateEngine.fromAccounts (multi-konto)
-  final Future<FilePickerResult?> Function()? filePicker; // szew testowy; default → FilePicker.platform
+  final FilePick? filePicker; // szew testowy; default → pickFilesFromDevice
   const DirectModeScreen({super.key, required this.folder, this.engineBuilder, this.filePicker});
   @override
   State<DirectModeScreen> createState() => _DirectModeScreenState();
@@ -110,15 +110,12 @@ class _DirectModeScreenState extends State<DirectModeScreen> {
   Future<void> _upload() async {
     final engine = _engine;
     if (engine == null) return;
-    final pick = widget.filePicker ??
-        () => FilePicker.platform.pickFiles(withData: true, allowMultiple: true);
-    final res = await pick();
-    final jobs = res?.files.where((f) => f.bytes != null).toList() ?? const [];
-    if (jobs.isEmpty) return; // anulowano / brak bajtów
+    final jobs = await (widget.filePicker ?? pickFilesFromDevice)();
+    if (jobs.isEmpty || !mounted) return; // anulowano
     setState(() { _loading = true; _error = null; });
     try {
       for (final f in jobs) {
-        await engine.uploadFile(f.name, f.bytes!);
+        await engine.uploadFile(f.name, f.bytes);
       }
       await _reload();
       if (mounted) {
@@ -256,12 +253,17 @@ class _DirectModeScreenState extends State<DirectModeScreen> {
   // Connect = pełnostronicowy REDIRECT do backendu (zgoda Google przez redirect, NIE popup). Po
   // powrocie (?drive=connected) apka startuje i _autoConnect dostaje token z backendu → /photos.
   // Szew testowy: gdy wstrzyknięto engineBuilder (test) łączymy nim wprost (bez redirectu).
-  void _onConnectPressed() {
+  // Natywnie (Android/iOS) wracamy tu bez restartu → łączymy od razu.
+  Future<void> _onConnectPressed() async {
     if (widget.engineBuilder != null) {
       _connect();
       return;
     }
-    connectDrive();
+    try {
+      if (await connectDrive() && mounted) await _connect();
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
   }
 
   Widget _connectGate() => Center(

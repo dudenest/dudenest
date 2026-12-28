@@ -172,6 +172,7 @@ Dudenest is open source under Apache 2.0. Contributions welcome!
 - [Contributing Guide](docs/CONTRIBUTING.md)
 - [Architecture Overview](docs/architecture/OVERVIEW.md)
 - [Design System](docs/design/DESIGN_SYSTEM.md)
+- [Mobile app (Android, iOS)](docs/MOBILE.md)
 
 ## Security
 

@@ -1,7 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import '../auth/web_utils.dart';
+import '../auth/auth_browser.dart';
 
 // AccountsService — warstwa kliencka multi-konta direct (MP1b). Rozmawia z backendem `directauth`:
 // listuje konta usera, inicjuje zgodę (redirect) na nowe konto, usuwa konto, mintuje access tokeny.
@@ -27,8 +28,8 @@ class DirectAccount {
 /// WSTRZYKIWANE, więc serwis jest testowalny bez sieci i bez realnego przekierowania przeglądarki.
 class AccountsService {
   final http.Client _http;
-  final void Function(String url) _redirect; // domyślnie web_utils.setLocationHref (no-op poza web)
-  final String Function() _origin; // domyślnie web_utils.getLocationHref
+  final FutureOr<Object?> Function(String url) _redirect; // domyślnie openAuthPage (web: redirect, natywnie: przeglądarka)
+  final String Function() _origin; // domyślnie authReturnUrl('drive')
   // Cache access tokenu per konto (backend zwraca ~1h token). Bez cache KAŻDA miniatura/preview/download
   // = round-trip do /accounts/{id}/token, bo DirectEngine woła accessToken() per żądanie. Margines 60 s,
   // 1:1 jak legacy `_cachedToken/_cachedExpiry` w google_drive_auth_web.dart.
@@ -37,11 +38,11 @@ class AccountsService {
 
   AccountsService({
     http.Client? client,
-    void Function(String url)? redirect,
+    FutureOr<Object?> Function(String url)? redirect,
     String Function()? origin,
   })  : _http = client ?? http.Client(),
-        _redirect = redirect ?? setLocationHref,
-        _origin = origin ?? getLocationHref;
+        _redirect = redirect ?? openAuthPage,
+        _origin = origin ?? (() => authReturnUrl('drive'));
 
   Future<String> _jwt() async =>
       (await SharedPreferences.getInstance()).getString('auth_token') ?? '';
@@ -61,11 +62,13 @@ class AccountsService {
 
   /// Dodanie konta: pełnostronicowy REDIRECT do zgody providera (jak `connectDrive`, ale per provider).
   /// MP1: provider='google'. Po powrocie backend ma refresh token NOWEGO konta (nie nadpisuje istniejących).
-  Future<void> connect({String provider = 'google'}) async {
+  /// Zwraca true, gdy konto podłączono bez opuszczania aplikacji (natywnie); na web strona odchodzi → false.
+  Future<bool> connect({String provider = 'google'}) async {
     final jwt = await _jwt();
     final ret = _origin().split('?').first.split('#').first; // czysty origin bez query/hash
-    _redirect('$_apiBase/auth/${Uri.encodeComponent(provider)}/connect'
+    final back = await _redirect('$_apiBase/auth/${Uri.encodeComponent(provider)}/connect'
         '?token=${Uri.encodeComponent(jwt)}&return_url=${Uri.encodeComponent(ret)}');
+    return back is Uri && back.queryParameters['drive'] == 'connected';
   }
 
   /// Usunięcie konta (revoke + delete). DELETE /api/v1/direct/accounts/{id}. account_id URL-encoded (`:` i `@`).

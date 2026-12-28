@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:dudenest/core/network/relay_client.dart';
+import 'package:dudenest/core/platform/file_pick.dart';
 import 'package:dudenest/core/storage/storage_engine.dart';
 import 'package:dudenest/features/upload/upload_screen.dart';
 
@@ -69,12 +69,9 @@ void main() {
   testWidgets('autoPickNonce invokes injected picker and blocks without relay',
       (tester) async {
     var picks = 0;
-    Future<FilePickerResult?> picker() async {
+    Future<List<PickedFile>> picker() async {
       picks++;
-      return FilePickerResult([
-        PlatformFile(
-            name: 'a.jpg', size: 3, bytes: Uint8List.fromList([1, 2, 3]))
-      ]);
+      return [PickedFile('a.jpg', Uint8List.fromList([1, 2, 3]))];
     }
 
     await tester.pumpWidget(_wrap(UploadScreen(engine: null, picker: picker)));
@@ -89,12 +86,9 @@ void main() {
   testWidgets('initial autoPickNonce invokes picker on first mount',
       (tester) async {
     var picks = 0;
-    Future<FilePickerResult?> picker() async {
+    Future<List<PickedFile>> picker() async {
       picks++;
-      return FilePickerResult([
-        PlatformFile(
-            name: 'first.jpg', size: 3, bytes: Uint8List.fromList([1, 2, 3]))
-      ]);
+      return [PickedFile('first.jpg', Uint8List.fromList([1, 2, 3]))];
     }
 
     await tester.pumpWidget(
@@ -117,10 +111,7 @@ void main() {
   testWidgets('direct: connect → Pick files; pick → engine.uploadFile',
       (tester) async {
     final engine = _FakeEngine();
-    Future<FilePickerResult?> picker() async => FilePickerResult([
-          PlatformFile(
-              name: 'd.jpg', size: 3, bytes: Uint8List.fromList([1, 2, 3]))
-        ]);
+    Future<List<PickedFile>> picker() async => [PickedFile('d.jpg', Uint8List.fromList([1, 2, 3]))];
     await tester.pumpWidget(_wrap(UploadScreen(
         engine: null, onConnect: () async => engine, picker: picker)));
     await tester.tap(find.text('Connect Google Drive'));

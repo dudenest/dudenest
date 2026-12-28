@@ -10,9 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Android and iOS projects** (`com.dudenest.app`) in this repository, with launcher icons, CI builds (`mobile.yml`) and `docs/MOBILE.md`.
+- **Native sign-in and Google Drive connect** through the system browser with PKCE; the session token never travels through the app's URL scheme. Needs a backend with `POST /auth/native/exchange`.
+- **Native media:** full-screen images and video playback on Android/iOS, and downloads through the system save dialog.
 - **Local relay discovery and claim.** When an account has no assigned relay, Settings now scans common LAN subnets for `GET /pairing/info`; when a local relay is found the `Add local relay` row becomes a `Claim` action that pairs it through `api.dudenest.com/api/v1/relay/discover` and refreshes the user's relay list.
 - **Remote-Hand human takeover embed.** When the relay reports a serious or unknown Google screen with `takeover_url`, the RemoteHand form shows a live form-only noVNC view on mobile (or an external open button on web/desktop). The URL points to `/vnc/dudenest-form.html?...`, which crops the relay browser to the Google form without resizing the browser used by OCR/FSM.
 - **No-relay preview mode for new users.** Accounts without an assigned relay now enter the normal app shell: `/Photos` shows a scrollable grouped placeholder gallery, Upload opens the file picker immediately from the tab/action, and Settings → Relay carries the relay warning plus install/manual actions.
+
+### Changed
+- `file_picker` 8 → 13 and `flutter_web_auth_2` 4 → 6 (required by the current Android Gradle Plugin).
 
 ### Fixed
 - **Local relay scanner retry.** Settings now checks likely relay IPs first, uses a longer probe timeout for browser LAN/PNA latency, retries automatically every 12 seconds, shows scan progress, and validates manual `IP:8086` entries through `/pairing/info` before offering `Claim`.
