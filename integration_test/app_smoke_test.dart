@@ -19,6 +19,7 @@ void main() {
   }
 
   testWidgets('start, DEMO, zakładki', (t) async {
+    await AuthService().signOut(); // sesja z poprzedniego uruchomienia pominęłaby ekran logowania
     app.main();
     await waitFor(t, find.text('Login with Google'));
     final demo = find.textContaining('Try DEMO');

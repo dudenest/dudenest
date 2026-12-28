@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 // font_awesome_flutter removed — see main.dart for rationale (Dart 3 final-class regression).
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/auth/auth_service.dart';
@@ -25,7 +26,8 @@ class LoginScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StarfieldBackground(
+    // The background is always dark, so the status bar icons must be light in both themes.
+    return AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: StarfieldBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         bottomNavigationBar: Padding(
@@ -62,6 +64,10 @@ class LoginScreen extends StatelessWidget {
                     const Text('Private encrypted cloud storage', textAlign: TextAlign.center,
                         style: TextStyle(color: Color(0xFF7090A8), fontSize: 14)),
                     const SizedBox(height: 48),
+                    if (AuthService().signInError case final error?) ...[
+                      Text(error, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFB4AB), fontSize: 13)),
+                      const SizedBox(height: 16),
+                    ],
                     _OAuthButton(label: 'Login with Google', icon: _GoogleIcon(),
                         onTap: () => _signIn(context, 'google')),
                     const SizedBox(height: 12),
@@ -87,7 +93,7 @@ class LoginScreen extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

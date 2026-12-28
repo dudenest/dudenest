@@ -337,6 +337,18 @@ class RelayClient implements StorageEngine {
     return resp.bodyBytes;
   }
 
+  // POST /files/{id}/ticket — URL for a <video> element, which cannot send headers. The ticket reads this one file for 2 h.
+  // Relays without tickets answer 404 and still take the session token; drop the fallback once all relays are updated.
+  Future<String> videoUrl(String fileId) async {
+    final resp = await _http.post(Uri.parse('$baseUrl/files/$fileId/ticket'), headers: _headers);
+    if (resp.statusCode == 200) {
+      final ticket = (jsonDecode(resp.body) as Map<String, dynamic>)['ticket'] as String;
+      return '$baseUrl/files/$fileId?ticket=${Uri.encodeComponent(ticket)}';
+    }
+    if (resp.statusCode == 404) return '$baseUrl/files/$fileId?token=${Uri.encodeComponent(AuthService().token ?? '')}';
+    throw RelayException('POST /files/$fileId/ticket: HTTP ${resp.statusCode}', statusCode: resp.statusCode, body: resp.body);
+  }
+
   // DELETE /files/{id}
   @override
   Future<void> deleteFile(String fileId) async {

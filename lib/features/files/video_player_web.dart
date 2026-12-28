@@ -3,10 +3,10 @@ import 'package:web/web.dart' as web;
 import 'dart:ui_web' as ui_web;
 
 // Web implementation: registers an HTMLVideoElement via PlatformViewRegistry.
-// Token must be embedded in videoUrl as ?token=... since <video> can't send custom headers.
+// videoUrl carries a ticket for this one file (RelayClient.videoUrl), since <video> can't send custom headers.
 class VideoPlayerWidget extends StatefulWidget {
   final String videoUrl;
-  final Map<String, String> headers; // not used on web (token is in URL)
+  final Map<String, String> headers; // not used on web (the ticket is in the URL)
   const VideoPlayerWidget(
       {super.key, required this.videoUrl, required this.headers});
 
