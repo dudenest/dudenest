@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/auth/auth_service.dart';
@@ -120,8 +121,10 @@ class _MediaViewerState extends State<MediaViewer> with TickerProviderStateMixin
   String get _curId => _cur['file_id'] as String? ?? '';
   String get _curName => _cur['name'] as String? ?? _curId;
 
-  // Video URL embeds JWT token as query param — <video> element can't set Authorization header.
+  // Web: URL embeds the JWT as query param — <video> element can't set Authorization header.
+  // Native: the player sends the header, so the token stays out of the URL.
   String _videoUrl(String fileId) {
+    if (!kIsWeb) return '${widget.relay.baseUrl}/files/$fileId';
     final token = Uri.encodeComponent(AuthService().token ?? '');
     return '${widget.relay.baseUrl}/files/$fileId?token=$token';
   }

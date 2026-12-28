@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:dudenest/core/auth/auth_browser.dart';
 import 'package:dudenest/core/auth/auth_service.dart';
 import 'package:dudenest/core/auth/pkce.dart';
+import 'package:dudenest/core/auth/session_store.dart';
 import 'package:dudenest/core/oauth/google_drive_auth.dart';
 import 'package:dudenest/core/storage/direct_account.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,7 +48,8 @@ void main() {
     expect(opened.path, '/auth/google');
     expect(opened.queryParameters['return_url'], 'com.dudenest.app://auth');
     expect(AuthService().token, 'JWT');
-    expect((await SharedPreferences.getInstance()).getString('auth_token'), 'JWT');
+    expect(await SessionStore.read(), 'JWT');
+    expect((await SharedPreferences.getInstance()).getString('auth_token'), isNull);
   });
 
   test('login: zamknięta przeglądarka → false, bez sesji i bez żądania', () async {
@@ -70,11 +72,14 @@ void main() {
       urls.add(Uri.parse(url));
       return Uri.parse('com.dudenest.app://drive?drive=connected');
     };
-    expect(await connectDrive(), isTrue);
-    expect(await AccountsService().connect(), isTrue);
+    final client = MockClient((req) async => http.Response('{"ticket":"T.1"}', 200));
+    Future<bool> drive() => http.runWithClient(connectDrive, () => client);
+    expect(await drive(), isTrue);
+    expect(await AccountsService(client: client).connect(), isTrue);
+    expect(urls.every((u) => u.queryParameters['ticket'] == 'T.1' && !u.queryParameters.containsKey('token')), isTrue);
     expect(urls.map((u) => u.path), ['/auth/google/drive', '/auth/google/connect']);
     expect(urls.every((u) => u.queryParameters['return_url'] == 'com.dudenest.app://drive'), isTrue);
     debugAuthPageOpener = (_) async => null;
-    expect(await connectDrive(), isFalse);
+    expect(await drive(), isFalse);
   });
 }

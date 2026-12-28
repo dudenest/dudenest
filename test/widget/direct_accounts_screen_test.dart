@@ -39,9 +39,14 @@ void main() {
     expect(find.textContaining('No Google accounts connected'), findsOneWidget);
   });
 
-  testWidgets('„Add Google account" → redirect zgody per provider (token + return_url)', (t) async {
+  testWidgets('„Add Google account" → redirect zgody per provider (bilet + return_url)', (t) async {
     String? redirected;
-    final client = MockClient((_) async => http.Response('[]', 200));
+    final client = MockClient((req) async {
+      if (!req.url.path.endsWith('/connect-ticket')) return http.Response('[]', 200);
+      expect(req.method, 'POST');
+      expect(req.headers['Authorization'], 'Bearer JWT123');
+      return http.Response('{"ticket":"T.1","expires_in":60}', 200);
+    });
     final svc = AccountsService(
       client: client,
       redirect: (u) => redirected = u,
@@ -53,7 +58,8 @@ void main() {
     await t.pumpAndSettle();
     expect(redirected, isNotNull);
     expect(redirected, contains('/auth/google/connect'));
-    expect(redirected, contains('token=JWT123'));
+    expect(redirected, contains('ticket=T.1'));
+    expect(redirected, isNot(contains('JWT123'))); // JWT nigdy w adresie
     expect(redirected, contains('return_url=${Uri.encodeComponent('https://dudenest.com/photos')}')); // bez query
   });
 

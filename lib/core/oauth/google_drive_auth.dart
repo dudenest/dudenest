@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 import '../auth/auth_service.dart';
 import '../auth/auth_browser.dart';
+import '../auth/connect_ticket.dart';
+import '../auth/session_store.dart';
 
 // Direct-mode Google Drive auth — BACKEND-ASSISTED (nie GIS). Zgoda robiona przez REDIRECT do
 // api.dudenest.com (jak login Dudenest), backend trzyma refresh token i mintuje access tokeny.
@@ -23,8 +24,7 @@ bool _valid() =>
     _cachedToken != null && _cachedExpiry != null &&
     DateTime.now().isBefore(_cachedExpiry!.subtract(const Duration(seconds: 60)));
 
-Future<String> _dudenestJwt() async =>
-    (await SharedPreferences.getInstance()).getString('auth_token') ?? '';
+Future<String> _dudenestJwt() async => await SessionStore.read() ?? '';
 
 /// Ważny token dla BIEŻĄCEGO usera w cache? (bez sieci). Pełną prawdę daje [getDriveAccessToken].
 Future<bool> hasValidDriveToken() async {
@@ -70,8 +70,8 @@ Future<void> clearDriveToken() async {
 /// Web: pełnostronicowy redirect; po powrocie (`?drive=connected`) apka startuje od nowa → zwraca false.
 /// Natywnie: przeglądarka systemowa; true = konto podłączone, false = user zamknął przeglądarkę.
 Future<bool> connectDrive() async {
-  final jwt = await _dudenestJwt();
+  final ticket = await fetchConnectTicket(_apiBase, await _dudenestJwt());
   final back = await openAuthPage('$_apiBase/auth/google/drive'
-      '?token=${Uri.encodeComponent(jwt)}&return_url=${Uri.encodeComponent(authReturnUrl('drive'))}');
+      '?ticket=${Uri.encodeComponent(ticket)}&return_url=${Uri.encodeComponent(authReturnUrl('drive'))}');
   return back?.queryParameters['drive'] == 'connected';
 }

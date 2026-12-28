@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
-// Android/iOS/macOS: ExoPlayer / AVPlayer. Relay podaje https (token w query i nagłówkach), tryb direct
+// Android/iOS/macOS: ExoPlayer / AVPlayer. Relay podaje https (token w nagłówku), tryb direct
 // podaje file:// z native_media_io.
 class VideoPlayerWidget extends StatefulWidget {
   final String videoUrl;

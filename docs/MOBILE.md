@@ -33,6 +33,13 @@ leżą obok `web/` i `macos/`, a różnice platform są w kilku plikach z import
 JWT nie przechodzi przez schemat URL, bo ten może przejąć inna aplikacja na telefonie. Wymaga backendu z obsługą
 `/auth/native/exchange`; tryb DEMO działa bez niej.
 
+### Token sesji
+
+`lib/core/auth/session_store.dart`: na Androidzie token jest szyfrowany kluczem z Keystore, na iOS leży w Keychain
+(bez kopii na inne urządzenia), na web w localStorage. Po ponownej instalacji stara sesja jest kasowana.
+
+Podłączanie Drive używa biletu ważnego 60 s (`POST /api/v1/direct/connect-ticket`) zamiast tokenu w adresie.
+
 ## Praca lokalna
 
 ```bash
@@ -44,7 +51,10 @@ flutter test integration_test/app_smoke_test.dart -d <urządzenie>   # start, DE
 flutter build apk --release          # bez android/key.properties podpis kluczem debug, tylko do testów
 ```
 
-iOS wymaga macOS z Xcode 26 lub nowszym (`open ios/Runner.xcworkspace`). Android rozwijamy na serwerze brain.
+iOS wymaga macOS z Xcode 26 lub nowszym (`open ios/Runner.xcworkspace`).
+
+Android rozwijamy na maszynie lab4 (VM 100 na pve1, pulpit przez NoMachine). Android Studio, SDK, emulator, Flutter
+i projekty leżą na osobnym dysku w `/data/android`, repozytorium w `/data/android/projects`.
 
 ## CI
 
@@ -73,5 +83,4 @@ W sklepie używamy Play App Signing: klucz aplikacji trzyma Google, my tylko klu
       równorzędnej prywatnej metody logowania, gdy jest logowanie Google.
 - [ ] Metoda „Auto-fill in app” (hasło Google w WebView): Google blokuje OAuth w WebView, a recenzja sklepu może ją
       potraktować jako wyłudzanie haseł. Do ukrycia w wydaniach sklepowych.
-- [ ] Token sesji do Keystore / Keychain (dziś `SharedPreferences` w piaskownicy aplikacji, bez kopii w chmurze).
 - [ ] Duże wideo w trybie direct: dziś cały plik trafia najpierw do pamięci, tak jak na web.

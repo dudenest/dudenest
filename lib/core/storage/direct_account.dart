@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 import '../auth/auth_browser.dart';
+import '../auth/connect_ticket.dart';
+import '../auth/session_store.dart';
 
 // AccountsService — warstwa kliencka multi-konta direct (MP1b). Rozmawia z backendem `directauth`:
 // listuje konta usera, inicjuje zgodę (redirect) na nowe konto, usuwa konto, mintuje access tokeny.
@@ -44,8 +45,7 @@ class AccountsService {
         _redirect = redirect ?? openAuthPage,
         _origin = origin ?? (() => authReturnUrl('drive'));
 
-  Future<String> _jwt() async =>
-      (await SharedPreferences.getInstance()).getString('auth_token') ?? '';
+  Future<String> _jwt() async => await SessionStore.read() ?? '';
   Map<String, String> _auth(String jwt) => {'Authorization': 'Bearer $jwt'};
 
   /// Lista kont usera. GET /api/v1/direct/accounts (Bearer JWT). Akceptuje bare-array lub `{accounts:[...]}`.
@@ -64,10 +64,10 @@ class AccountsService {
   /// MP1: provider='google'. Po powrocie backend ma refresh token NOWEGO konta (nie nadpisuje istniejących).
   /// Zwraca true, gdy konto podłączono bez opuszczania aplikacji (natywnie); na web strona odchodzi → false.
   Future<bool> connect({String provider = 'google'}) async {
-    final jwt = await _jwt();
+    final ticket = await fetchConnectTicket(_apiBase, await _jwt(), client: _http);
     final ret = _origin().split('?').first.split('#').first; // czysty origin bez query/hash
     final back = await _redirect('$_apiBase/auth/${Uri.encodeComponent(provider)}/connect'
-        '?token=${Uri.encodeComponent(jwt)}&return_url=${Uri.encodeComponent(ret)}');
+        '?ticket=${Uri.encodeComponent(ticket)}&return_url=${Uri.encodeComponent(ret)}');
     return back is Uri && back.queryParameters['drive'] == 'connected';
   }
 

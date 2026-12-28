@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `file_picker` 8 → 13 and `flutter_web_auth_2` 4 → 6 (required by the current Android Gradle Plugin).
 
+### Security
+- **Session token in the platform keystore** on Android and iOS (`flutter_secure_storage`); an existing token is moved there on first start.
+- **Drive connect no longer puts the session token in the URL.** The app opens the consent page with a 60 s ticket. Needs a backend with `POST /api/v1/direct/connect-ticket`.
+
 ### Fixed
 - **Local relay scanner retry.** Settings now checks likely relay IPs first, uses a longer probe timeout for browser LAN/PNA latency, retries automatically every 12 seconds, shows scan progress, and validates manual `IP:8086` entries through `/pairing/info` before offering `Claim`.
 - **Local relay Claim pairing.** Claim now sends the LAN-discovered `relay_id` to the backend so the hub can pair that exact provisioned relay instead of relying on public-IP matching.

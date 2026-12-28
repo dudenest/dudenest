@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_browser.dart';
 import 'pkce.dart';
+import 'session_store.dart';
 import 'web_utils.dart';
 import 'user_model.dart';
 import '../analytics/analytics.dart';
@@ -18,7 +19,6 @@ import '../analytics/analytics.dart';
 //   POST /auth/native/exchange — mobile/desktop: {code, code_verifier} → {token, user}
 
 const _apiBase = 'https://api.dudenest.com';
-const _kToken = 'auth_token';
 const _kUser = 'auth_user';
 const _kPendingProvider = 'pending_oauth_provider';
 bool shouldTrackGoogleLogin(String? provider) => provider == 'google';
@@ -36,10 +36,10 @@ class AuthService {
   bool get isLoggedIn => _token != null;
   bool get isDemo => _user?.demo == true;
 
-  // Called at app startup — loads token from localStorage + handles OAuth callback in URL
+  // Called at app startup — loads token from SessionStore + handles OAuth callback in URL
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    _token = prefs.getString(_kToken);
+    _token = await SessionStore.read();
     final userJson = prefs.getString(_kUser);
     if (userJson != null) {
       try { _user = AuthUser.fromJson(jsonDecode(userJson) as Map<String, dynamic>); } catch (_) {}
@@ -78,7 +78,7 @@ class AuthService {
       } catch (_) {}
     }
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kToken, token);
+    await SessionStore.write(token);
     if (_user != null) await prefs.setString(_kUser, jsonEncode(_user!.toJson()));
   }
 
@@ -114,7 +114,7 @@ class AuthService {
     final u = j['user'] as Map<String, dynamic>?;
     if (u != null) _user = AuthUser.fromJson(u);
     final prefs = await SharedPreferences.getInstance();
-    if (_token != null) await prefs.setString(_kToken, _token!);
+    if (_token != null) await SessionStore.write(_token!);
     if (_user != null) await prefs.setString(_kUser, jsonEncode(_user!.toJson()));
   }
 
@@ -122,7 +122,7 @@ class AuthService {
     _token = null;
     _user = null;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_kToken);
+    await SessionStore.clear();
     await prefs.remove(_kUser);
     await prefs.remove(_kPendingProvider);
   }
