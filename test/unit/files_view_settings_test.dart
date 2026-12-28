@@ -2,6 +2,7 @@
 // correctly. These pure helpers drive the new /Files screen (group by account/date/type,
 // sort by date/name/size/type, filter by search query + type chips, persistence via JSON).
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dudenest/features/files/date_group_model.dart';
 import 'package:dudenest/features/files/files_view_settings.dart';
 
 Map<String, dynamic> _f({
@@ -107,6 +108,27 @@ void main() {
       final groups = groupAndSort(sample, s);
       expect(groups[0].files, hasLength(1));
       expect(groups[0].files[0]['name'], 'middle.jpg');
+    });
+
+    test('no account names from the relay: date groups without an "Unknown" level', () {
+      final files = [for (final f in sample) {...f, 'replicas': const []}];
+      expect(groupAndSort(files, const FilesViewSettings()).map((g) => g.label), ['2026-05-30', '2026-05-29', '2026-05-28']);
+      expect(groupAndSort([...files, sample.first], const FilesViewSettings()).map((g) => g.label), contains('Unknown'));
+    });
+
+    test('same day as the Photos tab, also around midnight', () {
+      final f = _f(id: '1', name: 'a.jpg', takenAt: '2026-05-30T23:30:00Z');
+      const s = FilesViewSettings(primaryGroup: FilesGroupMode.date, secondaryGroup: FilesGroupMode.none);
+      expect(groupAndSort([f], s).single.label, localDay(DateGroupModel.group([f]).single.date));
+    });
+
+    test('equal dates: the order does not depend on the input order', () {
+      final files = [for (final id in ['c', 'a', 'b']) _f(id: id, name: '$id.jpg')];
+      const s = FilesViewSettings(primaryGroup: FilesGroupMode.none);
+      for (final input in [files, files.reversed.toList()]) {
+        expect(groupAndSort(input, s).single.files.map((f) => f['file_id']), ['a', 'b', 'c']);
+        expect(DateGroupModel.group(input).single.files.map((f) => f['file_id']), ['a', 'b', 'c']);
+      }
     });
 
     test('empty input returns empty', () {

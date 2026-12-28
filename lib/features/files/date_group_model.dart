@@ -8,6 +8,7 @@ class DateGroup {
 
 class DateGroupModel {
   // Returns the best available date for a file: EXIF taken_at (preferred) or upload created.
+  static DateTime get _undated { final n = DateTime.now(); return DateTime(n.year, n.month, n.day); }
   static DateTime _fileDate(Map<String, dynamic> f) {
     final takenRaw = f['taken_at'] as String?;
     if (takenRaw != null) {
@@ -19,7 +20,7 @@ class DateGroupModel {
       final t = DateTime.tryParse(createdRaw);
       if (t != null) return t.toLocal();
     }
-    return DateTime.now();
+    return _undated;
   }
 
   // Groups files by date (day granularity). Uses EXIF taken_at when available, falls back to created.
@@ -29,12 +30,20 @@ class DateGroupModel {
     final yesterday = today.subtract(const Duration(days: 1));
 
     final Map<DateTime, List<Map<String, dynamic>>> buckets = {};
+    final dates = Map<Map<String, dynamic>, DateTime>.identity();
     for (final f in files) {
-      final dt = _fileDate(f);
+      final dt = dates[f] = _fileDate(f);
       final key = DateTime(dt.year, dt.month, dt.day);
       buckets.putIfAbsent(key, () => []).add(f);
     }
 
+    // Newest first; the id breaks ties, because the relay does not return files in a stable order.
+    for (final bucket in buckets.values) {
+      bucket.sort((a, b) {
+        final byDate = dates[b]!.compareTo(dates[a]!);
+        return byDate != 0 ? byDate : '${a['file_id']}'.compareTo('${b['file_id']}');
+      });
+    }
     final sorted = buckets.keys.toList()..sort((a, b) => b.compareTo(a));
     return sorted.map((key) {
       String label;

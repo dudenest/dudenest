@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -233,4 +234,28 @@ void main() {
     expect(find.byTooltip('Gallery'), findsNothing);
     expect(seen.where((p) => p.endsWith('/thumbnail')), isEmpty);
   });
+
+  for (final width in [360.0, 412.0]) {
+    testWidgets('Photos title fits on a $width px phone', (tester) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final relay = _relay((req) async => http.Response(
+          switch (req.url.path) {
+            '/files/manifest' => '{"revision":"r0","unchanged":false,"files":[]}',
+            '/providers' => '{"providers":[{"id":"p","quota_used_gb":1.2,"quota_total_gb":2.0}]}',
+            _ => '{"files":[]}',
+          },
+          200, headers: {'content-type': 'application/json'}));
+      await tester.pumpWidget(_wrap(RelayScreen(relay: relay, folder: 'photos')));
+      await tester.pumpAndSettle();
+      final title = tester.renderObject<RenderParagraph>(find.text('Photos'));
+      // The test font is wider than the real ones: this short storage label takes the room of "112.3/1150.0 GB".
+      // "Photos" itself needs about 70 px in Roboto.
+      expect(title.constraints.maxWidth, greaterThan(80));
+      await tester.tap(find.byTooltip('List'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Gallery'), findsOneWidget);
+    });
+  }
 }

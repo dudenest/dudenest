@@ -35,6 +35,13 @@ class AuthService {
   AuthUser? get user => _user;
   bool get isLoggedIn => _token != null;
   bool get isDemo => _user?.demo == true;
+  String? signInError; // message for the login screen after a refused web sign-in (?error=…)
+
+  static String signInErrorText(String reason) => switch (reason) {
+    'access_denied' => 'Sign-in was cancelled.',
+    'session_expired' => 'This sign-in expired or was started in another browser. Please try again.',
+    _ => 'Sign-in failed. Please try again.',
+  };
 
   // Called at app startup — loads token from SessionStore + handles OAuth callback in URL
   Future<void> init() async {
@@ -53,6 +60,10 @@ class AuthService {
       if (shouldTrackGoogleLogin(prefs.getString(_kPendingProvider))) Analytics.event('login', {'method': 'google'});
       await prefs.remove(_kPendingProvider);
       historyReplaceState(uri.replace(queryParameters: {}).toString()); // clean URL
+    } else if (uri.queryParameters['error'] != null) {
+      signInError = signInErrorText(uri.queryParameters['error']!);
+      await prefs.remove(_kPendingProvider);
+      historyReplaceState(uri.replace(queryParameters: {}).toString());
     } else if (uri.queryParameters['demo'] == '1' && !isLoggedIn) {
       // Deep link ?demo=1 (landing CTA): start a demo session automatically.
       try { await signInDemo(); } catch (_) {}
@@ -94,7 +105,7 @@ class AuthService {
     }
     final pkce = Pkce.generate();
     final back = await openAuthPage('$start&code_challenge=${pkce.challenge}');
-    if (back == null) return false;
+    if (back == null || back.queryParameters['error'] == 'access_denied') return false;
     final code = back.queryParameters['code'];
     if (code == null || code.isEmpty) throw StateError('no code in OAuth callback');
     await _exchangeNativeCode(code, pkce.verifier);

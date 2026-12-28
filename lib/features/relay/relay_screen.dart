@@ -619,6 +619,8 @@ class _RelayScreenState extends State<RelayScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final width = MediaQuery.sizeOf(context).width;
+    final compact = width < 600; // phone: the title needs the room more than the version chip and a second mode button
     return Scaffold(
       appBar: AppBar(
         title: _selectionMode
@@ -634,7 +636,7 @@ class _RelayScreenState extends State<RelayScreen> {
               )
             : null,
         actions: [
-          if (_storageUsedGb != null && _storageTotalGb != null)
+          if (_storageUsedGb != null && _storageTotalGb != null && (!compact || (width >= 400 && !AuthService().isDemo)))
             Tooltip(
               message: 'Storage used — tap to manage accounts',
               child: GestureDetector(
@@ -662,7 +664,7 @@ class _RelayScreenState extends State<RelayScreen> {
             ),
           if (AuthService().isDemo)
             const _DemoBadge()  // demo mode: slow green fade "DEMO" replaces the version chip
-          else
+          else if (!compact)
             Tooltip(
               message: 'App version — view on GitHub',
               child: GestureDetector(
@@ -687,7 +689,9 @@ class _RelayScreenState extends State<RelayScreen> {
           if (!_selectionMode) ...[
             for (final mode in widget.folder == 'files'
                 ? const [_ViewMode.list]
-                : const [_ViewMode.gallery, _ViewMode.list])
+                : compact
+                    ? [_viewMode == _ViewMode.gallery ? _ViewMode.list : _ViewMode.gallery] // one button that switches
+                    : const [_ViewMode.gallery, _ViewMode.list])
               IconButton(
                 icon: Icon(_modeIcon(mode),
                     color: _viewMode == mode ? scheme.primary : null),

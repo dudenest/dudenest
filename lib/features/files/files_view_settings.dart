@@ -113,6 +113,12 @@ String fileTypeOf(String name) {
   return 'other';
 }
 
+// Day label in local time, the same day the Photos tab shows for the file.
+String localDay(DateTime dt) {
+  final d = dt.toLocal();
+  return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+}
+
 // Pure helper: applies search + type filter, then groups + sorts files according to settings.
 // Returns root list of FilesGroup; depth=2 when secondary != .none, depth=1 otherwise, depth=0 (single flat group) when both .none.
 List<FilesGroup> groupAndSort(List<Map<String, dynamic>> files, FilesViewSettings s) {
@@ -138,6 +144,7 @@ List<FilesGroup> groupAndSort(List<Map<String, dynamic>> files, FilesViewSetting
       case FilesSortField.type:
         r = fileTypeOf(a['name'] as String? ?? '').compareTo(fileTypeOf(b['name'] as String? ?? '')); break;
     }
+    if (r == 0) return '${a['file_id']}'.compareTo('${b['file_id']}'); // stable order between reloads
     return s.sortAscending ? r : -r;
   }
   filtered.sort(cmp);
@@ -147,7 +154,7 @@ List<FilesGroup> groupAndSort(List<Map<String, dynamic>> files, FilesViewSetting
       case FilesGroupMode.account: return accountEmailOf(f);
       case FilesGroupMode.date:
         final dt = DateTime.tryParse(f['taken_at'] as String? ?? f['created'] as String? ?? '') ?? DateTime(2000);
-        return '${dt.toUtc().year.toString().padLeft(4, '0')}-${dt.toUtc().month.toString().padLeft(2, '0')}-${dt.toUtc().day.toString().padLeft(2, '0')}';
+        return localDay(dt);
       case FilesGroupMode.type: return fileTypeOf(f['name'] as String? ?? '');
       case FilesGroupMode.none: return '';
     }
@@ -165,6 +172,9 @@ List<FilesGroup> groupAndSort(List<Map<String, dynamic>> files, FilesViewSetting
   }
   if (s.secondaryGroup == FilesGroupMode.none || s.secondaryGroup == s.primaryGroup) {
     return primaryOrder.map((k) => FilesGroup(label: k, files: primary[k]!)).toList();
+  }
+  if (s.primaryGroup == FilesGroupMode.account && primaryOrder.length == 1 && primaryOrder.first == 'Unknown') {
+    return groupAndSort(files, s.copyWith(primaryGroup: s.secondaryGroup, secondaryGroup: FilesGroupMode.none)); // relay sent no account names: skip the empty level
   }
   // Two-level grouping: each primary bucket has its own ordered map of secondary buckets.
   return primaryOrder.map((pk) {

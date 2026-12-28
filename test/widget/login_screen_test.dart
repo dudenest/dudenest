@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dudenest/core/auth/auth_service.dart';
 import 'package:dudenest/features/auth/login_screen.dart';
 
 void main() {
@@ -31,5 +32,15 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
     expect(find.textContaining('agree to the Terms of Service'), findsOneWidget);
+  });
+
+  testWidgets('shows why the last sign-in was refused', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1200);
+    addTearDown(tester.view.resetPhysicalSize);
+    AuthService().signInError = AuthService.signInErrorText('session_expired');
+    addTearDown(() => AuthService().signInError = null);
+
+    await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+    expect(find.textContaining('Please try again'), findsOneWidget);
   });
 }
