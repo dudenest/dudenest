@@ -59,7 +59,7 @@ i projekty leżą na osobnym dysku w `/data/android`, repozytorium w `/data/andr
 ## CI
 
 `.github/workflows/mobile.yml`: testy i APK do pobrania z zakładki Actions (artefakt `dudenest-android-apk`) oraz
-kompilacja iOS bez podpisu na `macos-latest`, do tego krótki test na emulatorze Androida (start, logowanie DEMO,
+kompilacja iOS bez podpisu na `macos-26-intel`, do tego krótki test na emulatorze Androida (start, logowanie DEMO,
 zakładki; łączy się z produkcyjnym API). Nic nie jest publikowane ani wdrażane.
 
 ## Podpisywanie wydań Android
