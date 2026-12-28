@@ -15,6 +15,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 250));
     }
     expect(f, findsWidgets);
+    debugPrint('smoke: OK ${f.describeMatch(Plurality.many)}');
   }
 
   testWidgets('start, DEMO, zakładki', (t) async {

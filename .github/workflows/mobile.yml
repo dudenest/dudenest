@@ -2,10 +2,10 @@ name: Mobile
 
 on:
   pull_request:
-    paths: [lib/**, test/**, android/**, ios/**, assets/**, pubspec.yaml, pubspec.lock, .github/workflows/mobile.yml]
+    paths: [lib/**, test/**, integration_test/**, android/**, ios/**, assets/**, pubspec.yaml, pubspec.lock, .github/workflows/mobile.yml, .github/scripts/**]
   push:
     branches: [main]
-    paths: [lib/**, android/**, ios/**, assets/**, pubspec.yaml, pubspec.lock, .github/workflows/mobile.yml]
+    paths: [lib/**, integration_test/**, android/**, ios/**, assets/**, pubspec.yaml, pubspec.lock, .github/workflows/mobile.yml, .github/scripts/**]
   workflow_dispatch:
 
 permissions:
@@ -57,7 +57,7 @@ jobs:
 
   android-emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -84,4 +84,11 @@ jobs:
           profile: pixel_7
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
-          script: flutter test integration_test/app_smoke_test.dart -d emulator-5554
+          script: ./.github/scripts/android-smoke.sh
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: emulator-screenshot
+          path: emulator.png
+          if-no-files-found: ignore
+          retention-days: 7
