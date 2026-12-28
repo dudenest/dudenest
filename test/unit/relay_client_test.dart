@@ -9,6 +9,19 @@ RelayClient _client(MockClientHandler handler) =>
     RelayClient('http://relay.test', client: MockClient(handler));
 
 void main() {
+  group('RelayClient.videoUrl', () {
+    test('ticket for one file, no session token in the URL', () async {
+      late http.Request sent;
+      final c = _client((req) async { sent = req; return http.Response('{"ticket":"a.b+c","expires_in":7200}', 200); });
+      expect(await c.videoUrl('f1'), 'http://relay.test/files/f1?ticket=a.b%2Bc');
+      expect('${sent.method} ${sent.url.path}', 'POST /files/f1/ticket');
+    });
+    test('older relay without tickets: previous URL; other errors are thrown', () async {
+      expect(await _client((_) async => http.Response('404 page not found', 404)).videoUrl('f1'), startsWith('http://relay.test/files/f1?token='));
+      expect(_client((_) async => http.Response('{}', 403)).videoUrl('f1'), throwsA(isA<RelayException>()));
+    });
+  });
+
   group('RelayClient.getProviders', () {
     test('parses provider list', () async {
       final c = _client((req) async => http.Response(

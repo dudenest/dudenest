@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `file_picker` 8 → 13 and `flutter_web_auth_2` 4 → 6 (required by the current Android Gradle Plugin).
 
 ### Security
+- **Web video playback uses a ticket for one file** instead of the session token in the URL, when the relay supports `POST /files/{id}/ticket`.
 - **Session token in the platform keystore** on Android and iOS (`flutter_secure_storage`); an existing token is moved there on first start.
 - **Drive connect no longer puts the session token in the URL.** The app opens the consent page with a 60 s ticket. Needs a backend with `POST /api/v1/direct/connect-ticket`.
 

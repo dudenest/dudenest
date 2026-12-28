@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../core/auth/auth_service.dart';
 import '../../core/auth/web_utils.dart';
 import '../../core/network/relay_client.dart';
 import 'video_player_widget.dart';
@@ -121,14 +120,6 @@ class _MediaViewerState extends State<MediaViewer> with TickerProviderStateMixin
   String get _curId => _cur['file_id'] as String? ?? '';
   String get _curName => _cur['name'] as String? ?? _curId;
 
-  // Web: URL embeds the JWT as query param — <video> element can't set Authorization header.
-  // Native: the player sends the header, so the token stays out of the URL.
-  String _videoUrl(String fileId) {
-    if (!kIsWeb) return '${widget.relay.baseUrl}/files/$fileId';
-    final token = Uri.encodeComponent(AuthService().token ?? '');
-    return '${widget.relay.baseUrl}/files/$fileId?token=$token';
-  }
-
   String _formatSize(dynamic bytes) {
     if (bytes == null) return '?';
     final n = bytes as num;
@@ -202,7 +193,7 @@ class _MediaViewerState extends State<MediaViewer> with TickerProviderStateMixin
                   final id = f['file_id'] as String? ?? '';
                   final name = f['name'] as String? ?? id;
                   if (_isVideo(name)) {
-                    return VideoPlayerWidget(videoUrl: _videoUrl(id), headers: widget.relay.headers);
+                    return _RelayVideo(key: ValueKey(id), fileId: id, relay: widget.relay);
                   }
                   if (_isImage(name)) {
                     return _ProgressiveImage(
@@ -378,6 +369,32 @@ class _NavButton extends StatelessWidget {
       decoration: const BoxDecoration(color: Color(0x66000000), shape: BoxShape.circle),
       child: Icon(icon, color: Colors.white, size: 28),
     ),
+  );
+}
+
+// Native: the player sends the auth headers. Web: <video> cannot, so the relay issues a ticket for this file first.
+class _RelayVideo extends StatefulWidget {
+  final String fileId;
+  final RelayClient relay;
+  const _RelayVideo({super.key, required this.fileId, required this.relay});
+  @override
+  State<_RelayVideo> createState() => _RelayVideoState();
+}
+
+class _RelayVideoState extends State<_RelayVideo> {
+  late final Future<String> _url = kIsWeb
+      ? widget.relay.videoUrl(widget.fileId)
+      : Future.value('${widget.relay.baseUrl}/files/${widget.fileId}');
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String>(
+    future: _url,
+    builder: (_, snap) {
+      if (snap.hasData) return VideoPlayerWidget(videoUrl: snap.data!, headers: widget.relay.headers);
+      return Center(child: snap.hasError
+          ? const Text('Could not open the video. Please try again.', style: TextStyle(color: Colors.white70))
+          : const CircularProgressIndicator());
+    },
   );
 }
 
