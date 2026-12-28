@@ -6,8 +6,8 @@ String getLocationHref() => web.window.location.href;
 void setLocationHref(String url) { web.window.location.href = url; }
 void historyReplaceState(String url) { web.window.history.replaceState(null, '', url); }
 
-// Web: trigger browser "Save As" dialog via blob URL
-Future<void> downloadBytes(String filename, Uint8List bytes) async {
+// Web: trigger browser "Save As" dialog via blob URL. The browser does not report cancellation → always true.
+Future<bool> downloadBytes(String filename, Uint8List bytes) async {
   final blob = web.Blob(
     <JSAny>[bytes.toJS].toJS,
     web.BlobPropertyBag(type: 'application/octet-stream'),
@@ -20,4 +20,5 @@ Future<void> downloadBytes(String filename, Uint8List bytes) async {
   a.click();
   a.remove();
   web.URL.revokeObjectURL(url);
+  return true;
 }

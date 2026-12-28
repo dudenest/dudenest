@@ -1,6 +1,10 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'auth_browser.dart';
+import 'pkce.dart';
+import 'session_store.dart';
 import 'web_utils.dart';
 import 'user_model.dart';
 import '../analytics/analytics.dart';
@@ -12,9 +16,9 @@ import '../analytics/analytics.dart';
 //   GET /auth/github   — redirect to GitHub OAuth
 //   GET /auth/apple    — redirect to Apple OAuth
 //   GET /auth/callback — exchanges code for JWT, redirects to app with ?token=JWT&user=base64(JSON)
+//   POST /auth/native/exchange — mobile/desktop: {code, code_verifier} → {token, user}
 
 const _apiBase = 'https://api.dudenest.com';
-const _kToken = 'auth_token';
 const _kUser = 'auth_user';
 const _kPendingProvider = 'pending_oauth_provider';
 bool shouldTrackGoogleLogin(String? provider) => provider == 'google';
@@ -32,10 +36,10 @@ class AuthService {
   bool get isLoggedIn => _token != null;
   bool get isDemo => _user?.demo == true;
 
-  // Called at app startup — loads token from localStorage + handles OAuth callback in URL
+  // Called at app startup — loads token from SessionStore + handles OAuth callback in URL
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    _token = prefs.getString(_kToken);
+    _token = await SessionStore.read();
     final userJson = prefs.getString(_kUser);
     if (userJson != null) {
       try { _user = AuthUser.fromJson(jsonDecode(userJson) as Map<String, dynamic>); } catch (_) {}
@@ -62,13 +66,7 @@ class AuthService {
     if (resp.statusCode != 200) {
       throw Exception('Demo unavailable (${resp.statusCode})');
     }
-    final j = jsonDecode(resp.body) as Map<String, dynamic>;
-    _token = j['token'] as String?;
-    final u = j['user'] as Map<String, dynamic>?;
-    if (u != null) _user = AuthUser.fromJson({...u, 'avatar_url': u['avatar_url']});
-    final prefs = await SharedPreferences.getInstance();
-    if (_token != null) await prefs.setString(_kToken, _token!);
-    if (_user != null) await prefs.setString(_kUser, jsonEncode(_user!.toJson()));
+    await _storeSession(jsonDecode(resp.body) as Map<String, dynamic>);
   }
 
   Future<void> _saveSession(String token, String? userBase64) async {
@@ -80,25 +78,51 @@ class AuthService {
       } catch (_) {}
     }
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kToken, token);
+    await SessionStore.write(token);
     if (_user != null) await prefs.setString(_kUser, jsonEncode(_user!.toJson()));
   }
 
-  // Redirects browser to backend OAuth — page navigates away, returns with ?token=JWT
-  Future<void> signInWith(String provider) async {
+  // Web: redirects the browser to backend OAuth — page navigates away and returns with ?token=JWT (→ false).
+  // Native: system browser + PKCE; true = signed in, false = user closed the browser. Throws on failure.
+  Future<bool> signInWith(String provider) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kPendingProvider, provider);
-    final returnUrl = Uri.encodeComponent(
-      getLocationHref().split('?').first.split('#').first,
-    );
-    setLocationHref('$_apiBase/auth/$provider?return_url=$returnUrl');
+    final start = '$_apiBase/auth/$provider?return_url=${Uri.encodeComponent(authReturnUrl('auth'))}';
+    if (kIsWeb) {
+      await prefs.setString(_kPendingProvider, provider);
+      await openAuthPage(start);
+      return false;
+    }
+    final pkce = Pkce.generate();
+    final back = await openAuthPage('$start&code_challenge=${pkce.challenge}');
+    if (back == null) return false;
+    final code = back.queryParameters['code'];
+    if (code == null || code.isEmpty) throw StateError('no code in OAuth callback');
+    await _exchangeNativeCode(code, pkce.verifier);
+    return true;
+  }
+
+  Future<void> _exchangeNativeCode(String code, String verifier) async {
+    final resp = await http.post(Uri.parse('$_apiBase/auth/native/exchange'),
+        headers: {'Content-Type': 'application/json'}, body: jsonEncode({'code': code, 'code_verifier': verifier}));
+    if (resp.statusCode != 200) throw StateError('sign-in exchange failed: HTTP ${resp.statusCode}');
+    await _storeSession(jsonDecode(resp.body) as Map<String, dynamic>);
+  }
+
+  // Saves a {token, user} response (demo login, native exchange).
+  Future<void> _storeSession(Map<String, dynamic> j) async {
+    _token = j['token'] as String?;
+    final u = j['user'] as Map<String, dynamic>?;
+    if (u != null) _user = AuthUser.fromJson(u);
+    final prefs = await SharedPreferences.getInstance();
+    if (_token != null) await SessionStore.write(_token!);
+    if (_user != null) await prefs.setString(_kUser, jsonEncode(_user!.toJson()));
   }
 
   Future<void> signOut() async {
     _token = null;
     _user = null;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_kToken);
+    await SessionStore.clear();
     await prefs.remove(_kUser);
     await prefs.remove(_kPendingProvider);
   }

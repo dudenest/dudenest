@@ -240,8 +240,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   await getDriveAccessToken(); // backend GET (ciche)
                   return DirectEngine(accessToken: getDriveAccessToken);
                 } catch (_) {
-                  await connectDrive(); // brak refresh tokena → redirect zgody (strona odchodzi)
-                  return null;
+                  // Brak refresh tokena → zgoda. Web: strona odchodzi (false). Natywnie: true po powrocie.
+                  return await connectDrive() ? DirectEngine(accessToken: getDriveAccessToken) : null;
                 }
               },
               // Sonduj backend: podłączony → auto-connect bez klikania (parytet z relay).

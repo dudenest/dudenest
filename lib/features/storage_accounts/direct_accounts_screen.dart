@@ -43,7 +43,7 @@ class _DirectAccountsScreenState extends State<DirectAccountsScreen> {
   // przeładuje z nowym kontem). W teście redirect jest wstrzyknięty (no-op) → wołanie jest przechwytywalne.
   Future<void> _addGoogle() async {
     try {
-      await _svc.connect(provider: 'google');
+      if (await _svc.connect(provider: 'google') && mounted) await _load(); // natywnie: wróciliśmy bez restartu
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not start Google sign-in: $e')));
     }

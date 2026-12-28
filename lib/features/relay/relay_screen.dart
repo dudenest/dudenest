@@ -172,8 +172,8 @@ class _RelayScreenState extends State<RelayScreen> {
   Future<void> _download(String fileId, String name) async {
     try {
       final bytes = await widget.relay.downloadFile(fileId);
-      await downloadBytes(name, bytes);
-      if (mounted)
+      final saved = await downloadBytes(name, bytes);
+      if (mounted && saved)
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('Downloaded: $name')));
     } catch (e) {

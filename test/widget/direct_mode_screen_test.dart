@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dudenest/core/platform/file_pick.dart';
 import 'package:dudenest/core/storage/storage_engine.dart';
 import 'package:dudenest/features/files/direct_mode_screen.dart';
 import 'package:dudenest/features/files/gallery_screen.dart';
@@ -134,8 +134,7 @@ void main() {
 
   testWidgets('upload → DirectEngine.uploadFile + re-list pokazuje plik', (t) async {
     final engine = _FakeEngine(files: []);
-    final picked = FilePickerResult(
-        [PlatformFile(name: 'up.jpg', size: 3, bytes: Uint8List.fromList([1, 2, 3]))]);
+    final picked = [PickedFile('up.jpg', Uint8List.fromList([1, 2, 3]))];
     await t.pumpWidget(_wrap(DirectModeScreen(
         folder: 'photos', engineBuilder: () => engine, filePicker: () async => picked)));
     await t.tap(find.text('Connect Google Drive'));

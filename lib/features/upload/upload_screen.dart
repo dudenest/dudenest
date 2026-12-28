@@ -1,11 +1,9 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:file_picker/file_picker.dart';
+import '../../core/platform/file_pick.dart';
 import '../../core/storage/storage_engine.dart';
 import '../../main.dart';
-
-typedef UploadFilePicker = Future<FilePickerResult?> Function();
 
 class _UploadJob {
   final String name;
@@ -33,7 +31,7 @@ class UploadScreen extends StatefulWidget {
   /// za każdym powrotem. `null`/false → brama Connect.
   final Future<bool> Function()? hasValidToken;
   final int autoPickNonce;
-  final UploadFilePicker? picker;
+  final FilePick? picker;
   const UploadScreen(
       {super.key,
       required this.engine,
@@ -166,15 +164,9 @@ class _UploadScreenState extends State<UploadScreen> {
     // Direct przed connect: nie otwieraj pickera (brama). Relay bez silnika: zachowanie legacy —
     // picker otwiera się, a job failuje z „Relay is required" (parytet ze starą ścieżką relay).
     if (_engine == null && widget.onConnect != null) return;
-    final res = await (widget.picker ??
-        () => FilePicker.platform
-            .pickFiles(withData: true, allowMultiple: true))();
-    if (res == null || res.files.isEmpty) return;
-    final newJobs = res.files
-        .where((f) => f.bytes != null)
-        .map((f) => _UploadJob(f.name, f.size, f.bytes!))
-        .toList();
-    if (newJobs.isEmpty) return;
+    final picked = await (widget.picker ?? pickFilesFromDevice)();
+    if (picked.isEmpty || !mounted) return;
+    final newJobs = picked.map((f) => _UploadJob(f.name, f.size, f.bytes)).toList();
     setState(() => _jobs.addAll(newJobs));
     _startTicker();
     for (final job in newJobs) {
