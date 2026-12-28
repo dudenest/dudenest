@@ -40,6 +40,7 @@ flutter pub get
 flutter emulators --launch <nazwa>   # albo telefon z włączonym debugowaniem USB
 flutter run
 flutter test
+flutter test integration_test/app_smoke_test.dart -d <urządzenie>   # start, DEMO, zakładki
 flutter build apk --release          # bez android/key.properties podpis kluczem debug, tylko do testów
 ```
 
@@ -48,7 +49,8 @@ iOS wymaga macOS z Xcode 26 lub nowszym (`open ios/Runner.xcworkspace`). Android
 ## CI
 
 `.github/workflows/mobile.yml`: testy i APK do pobrania z zakładki Actions (artefakt `dudenest-android-apk`) oraz
-kompilacja iOS bez podpisu na `macos-latest`. Nic nie jest publikowane ani wdrażane.
+kompilacja iOS bez podpisu na `macos-latest`, do tego krótki test na emulatorze Androida (start, logowanie DEMO,
+zakładki; łączy się z produkcyjnym API). Nic nie jest publikowane ani wdrażane.
 
 ## Podpisywanie wydań Android
 

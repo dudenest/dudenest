@@ -35,6 +35,8 @@ dev_dependencies:
   network_image_mock: ^2.1.1
   build_runner: ^2.13.1
   json_serializable: ^6.13.1
+  integration_test:
+    sdk: flutter
 
 flutter:
   uses-material-design: true
